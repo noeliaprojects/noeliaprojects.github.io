@@ -38,7 +38,7 @@ header p{margin:8px 0 0;max-width:56ch}
 #grid a{display:block;text-decoration:none;color:inherit;background:var(--soft);border-radius:18px;overflow:hidden}
 .pic{aspect-ratio:8/5;overflow:hidden}.pic>*{height:100%;object-fit:cover}
 body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
-#tabs{position:fixed;inset:auto 0 0;z-index:5;display:grid;grid-template-columns:repeat(3,1fr);background:var(--bg);border-top:1.5px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+#tabs{position:fixed;inset:auto 0 0;z-index:5;display:grid;grid-template-columns:1fr 1.3fr 1.1fr .8fr;background:var(--bg);border-top:1.5px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
 #tabs a{display:flex;align-items:center;justify-content:center;text-align:center;min-height:60px;padding:0 6px;font-weight:600;font-size:15px;line-height:1.2;text-decoration:none;color:inherit;border-top:4px solid transparent}
 #tabs a[aria-current]{border-color:var(--acc);color:var(--acc)}
 .card{position:relative}.card>a{height:100%}
@@ -64,6 +64,17 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
 .sq{width:46px;height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font:800 22px/1 Gabarito,sans-serif}.sq:disabled{opacity:.35}
 .ctl input,.seg .qty input{width:68px;height:46px;font-size:17px;font-weight:600;text-align:center;border:1.5px solid var(--line);border-radius:12px;background:var(--bg)}
 .qty{display:flex;gap:8px;align-items:center;flex-basis:100%;font-weight:600}
+.big{display:inline-flex;align-items:center;min-height:50px;padding:0 22px;border-radius:25px;background:#f6c445;color:#351712;font:800 19px Gabarito,sans-serif;text-decoration:none;margin-top:16px}
+.prog{position:sticky;top:0;z-index:4;background:var(--bg);padding:10px 0;margin-top:14px;font-weight:600;border-bottom:1.5px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px}
+.ph2{font-size:27px!important;margin-top:34px}.ph2+p{margin:6px 0 0}
+.duo{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:12px;margin-top:12px;align-items:start}
+.duo .sug{margin:0}.hd{display:flex;justify-content:space-between;gap:12px;font:800 20px/1.2 Gabarito,sans-serif}.hd span{flex:none}
+.tk{display:flex;align-items:center;gap:10px;min-height:48px;border-top:1px solid var(--line)}.hd+.tk,.hd+p{margin-top:8px}
+.tk input{width:24px;height:24px;flex:none;accent-color:#b3202c}.tk b{margin-left:auto;flex:none;text-align:right}.tk.st{align-items:flex-start;padding:11px 0}.tk.st small{display:block;font-size:15px}
+.tk:has(:checked)>:not(input){opacity:.45;text-decoration:line-through}
+.bo{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;color:#fff;font:800 17px Gabarito,sans-serif}
+.act{background:#f6c445;color:#351712;border-radius:18px;padding:12px 16px;margin-top:12px}.act .tk{border:0}
+.tot{columns:2 150px;margin:8px 0 0;padding:0;list-style:none}.tot li{break-inside:avoid;padding:3px 0}
 #grid h2{font-size:23px;padding:14px 16px 4px}#grid p{margin:0;padding:0 16px 16px}
 </style>
 <main id="home">
@@ -72,6 +83,7 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
 </main>
 <main id="sug" class="in" hidden></main>
 <main id="favs" class="in" hidden></main>
+<main id="plan" class="in" hidden></main>
 <style>
 #one .top{display:grid;gap:0;background:var(--red);color:#fff}
 #one .top .txt{padding:20px 16px 24px}
@@ -97,6 +109,6 @@ body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
 @media(min-width:800px){#one .top{grid-template-columns:1fr 1fr;align-items:center}#one .top .txt{padding:24px 32px}.cols{display:grid;grid-template-columns:5fr 7fr;gap:40px}}
 </style>
 <main id="one" hidden></main>
-<nav id="tabs" aria-label="Apartados"><a href="#todas">Galletas</a><a href="#ideas">Con lo que tengo</a><a href="#favoritas">Favoritas</a></nav>
+<nav id="tabs" aria-label="Apartados"><a href="#todas">Galletas</a><a href="#ideas">Con lo que tengo</a><a href="#favoritas">Favoritas</a><a href="#plan">Plan</a></nav>
 <div id="msg" role="status" hidden></div>
 <script src="app.js" defer></script></body></html>

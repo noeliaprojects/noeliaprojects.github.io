@@ -155,7 +155,7 @@ function ideas(){
  +[[1,1,'Si añades una cosa más'],[2,2,'Si añades dos cosas'],[3,99,'Si añades tres o más']].map(([a,b,t])=>{const l=g.filter(x=>x.req.length>=a&&x.req.length<=b);return l.length?`<section class="grp"><h2>${t}</h2>${l.map(x=>`<div class="sug"><b>+ ${lista(x.req)}</b>${rows(x)}<button class="link" data-add="${x.req.join('|')}">Ya lo tengo</button></div>`).join('')}</section>`:''}).join('');
 }
 function favoritas(){
- $('#favs').innerHTML=`<h1 class="vh">Favoritas</h1><p class="lead">${favs.length?'Ponlas en el orden en que quieres hacerlas y elige cuántas.':'Toca el corazón de una galleta y aparecerá aquí, para ordenarlas y decidir cuántas haces.'}</p><ol id="favl">${favs.map((id,i)=>{const r=R.find(r=>r.id==id);return `<li><a class="r1" href="#${id}"><span class="pos">${i+1}</span><span class="mini">${pic(r,'final',hero(r))}</span><span>${r.n}</span></a><div class="ctl"><div><button class="sq" data-mv="${i},-1" ${i?'':'disabled'} aria-label="Subir ${r.n}">↑</button><button class="sq" data-mv="${i},1" ${i<favs.length-1?'':'disabled'} aria-label="Bajar ${r.n}">↓</button></div><div><button class="sq" data-n="${id},-1" aria-label="Menos">−</button><input type="number" inputmode="numeric" min="1" max="300" id="q-${id}" data-q="${id}" value="${cant(r)}" aria-label="Cuántas ${r.n}"><button class="sq" data-n="${id},1" aria-label="Más">+</button></div><button class="link" data-f="${id}">Quitar</button></div></li>`}).join('')}</ol>${favs.length?'':'<p><a href="#todas" style="color:var(--acc);font-weight:600">Ver las galletas</a></p>'}`;
+ $('#favs').innerHTML=`<h1 class="vh">Favoritas</h1><p class="lead">${favs.length?'Ponlas en el orden en que quieres hacerlas y elige cuántas. Si vas a hacer varias el mismo día, el plan te las organiza.</p><a class="big" href="#plan">Hacerlas a la vez</a><p hidden>':'Toca el corazón de una galleta y aparecerá aquí, para ordenarlas y decidir cuántas haces.'}</p><ol id="favl">${favs.map((id,i)=>{const r=R.find(r=>r.id==id);return `<li><a class="r1" href="#${id}"><span class="pos">${i+1}</span><span class="mini">${pic(r,'final',hero(r))}</span><span>${r.n}</span></a><div class="ctl"><div><button class="sq" data-mv="${i},-1" ${i?'':'disabled'} aria-label="Subir ${r.n}">↑</button><button class="sq" data-mv="${i},1" ${i<favs.length-1?'':'disabled'} aria-label="Bajar ${r.n}">↓</button></div><div><button class="sq" data-n="${id},-1" aria-label="Menos">−</button><input type="number" inputmode="numeric" min="1" max="300" id="q-${id}" data-q="${id}" value="${cant(r)}" aria-label="Cuántas ${r.n}"><button class="sq" data-n="${id},1" aria-label="Más">+</button></div><button class="link" data-f="${id}">Quitar</button></div></li>`}).join('')}</ol>${favs.length?'':'<p><a href="#todas" style="color:var(--acc);font-weight:600">Ver las galletas</a></p>'}`;
 }
 function one(r){
  mult=cant(r)/r.s;const N=cant(r);
@@ -166,7 +166,66 @@ function one(r){
  <section><h2>Cómo se hace</h2><ol class="steps">${r.p.map(([k,t,d,a],i)=>`<li>${pic(r,'p'+i,step(r,k,i))}<div class="b"><h3>${i+1}. ${t}</h3>${a?`<ol class="add">${a.map(j=>`<li>${amt(I[j])} ${/^\d|½/.test(amt(I[j]))&&(I[j][1]||egg(I[j]))?'de ':''}${nom(I[j])}</li>`).join('')}</ol>`:''}<p>${k=='horno'?`<b>${r.c} ºC, ${r.m} minutos.</b> `:''}${d}</p><div class="ph">${btn(r,'p'+i)}</div></div></li>`).join('')}</ol><p>Cantidades adaptadas y sin probar: hornea 2 o 3 de muestra antes de la tanda entera.</p></section></div></div>`;
 }
 let last=null,view='todas';
-const VW={todas:['#home',home],ideas:['#sug',ideas],favoritas:['#favs',favoritas]};
+// ---------- Plan para hacer varias a la vez
+let skip=ls.get('hoyno',[]),hecho=new Set(ls.get('plan',[]));
+const KEY=n=>K.find(k=>k[1].test(n))?.[0]??(/^sal/.test(n)?'sal':n);
+const FASE=[['mantequilla','queso crema','aceite de girasol','dextrosa','edulcorante líquido'],['huevos','leche','vainilla sin azúcar','limón'],['harina','maicena','leche en polvo','levadura química','sal','almendra molida','avellana molida','nueces','coco rallado','canela','jengibre molido','nuez moscada','clavo molido','cacao puro']];
+const CLARO=['mantequilla','crujientes','queso-canela','limon-simple','limon','medias-lunas','nevadas','avellana','coco-choco','coco-clasicas','coquitos','speculoos','jengibre','cacao','negras'];
+const COL=['#b3202c','#1f6f8b','#8a5a00','#5b3a8c','#2f6b3a','#a33d74','#3c4a56','#b04a12'];
+const REPOSO={coquitos:10,'limon-simple':10,crujientes:0};
+const espera=r=>REPOSO[r.id]??(/1 hora/.test(r.p[2][2])?60:30);
+const conM=(r,f)=>{const m=mult;mult=cant(r)/r.s;const v=f();mult=m;return v};
+const piezas=r=>cant(r)*(r.u?2:1),bandejas=r=>Math.ceil(piezas(r)/16),maxMin=r=>+r.m.split('-').at(-1);
+const cortar=r=>r.p.findIndex(p=>p[0]=='horno');
+function ordenHorno(l){const out=[];let t=null;
+ for(const w of [...new Set(l.map(espera))].sort((a,b)=>a-b)){const g=l.filter(r=>espera(r)==w).sort((a,b)=>a.c-b.c);if(t!==null&&Math.abs(g.at(-1).c-t)<Math.abs(g[0].c-t))g.reverse();out.push(...g);t=out.at(-1).c}return out}
+function totales(l){const T={};let ye=0,cl=0,en=0,zu=0;
+ l.forEach(r=>{const m=cant(r)/r.s;all(r).forEach(([q,u,n])=>{if(n=='agua')return;const v=q*m;if(/^yema/.test(n))ye+=v;else if(/^clara/.test(n))cl+=v;else if(/^huevo/.test(n))en+=v;const k=KEY(n);if(k=='limón'&&u)return;const U=u=='E'?'ml':u.startsWith('cdta')?'cdtas':u;((T[k]??={})[U]??=0);T[k][U]+=u=='E'?v/eq:v})});
+ const up=v=>Math.ceil(v-.12);
+ return [...ORD,'sal'].filter(k=>T[k]).map(k=>{let s;
+  if(k=='huevos'){const p=[en&&`${up(en)} ${up(en)>1?'enteros':'entero'}`,ye&&`la yema de ${up(ye)}`,cl&&`la clara de ${up(cl)}`].filter(Boolean);const c=up(en)+Math.max(up(ye),up(cl));return `<li><b>${c}</b> ${c>1?'huevos':'huevo'}: ${lista(p)}</li>`}
+  else if(k=='limón')s=up(T[k][''])||1;
+  else s=Object.entries(T[k]).sort(a=>a[0]=='g'?-1:1).map(([u,v])=>u=='pizca'?'1 pizca':u=='cdtas'?`${num(Math.max(.25,Math.round(v*4)/4))} ${v>1?'cdtas':'cdta'}`:`${num(v<10?Math.max(.5,Math.round(v*2)/2):Math.round(v))} ${u}`).join(' + ');
+  return `<li><b>${s}</b> ${k=='limón'&&s>1?'limones':k}</li>`}).join('')}
+const tk=(k,x,c='')=>`<label class="tk ${c}"><input type="checkbox" data-p="${k}" ${hecho.has(k)?'checked':''}>${x}</label>`;
+function plan(){
+ const F=favs.map(id=>R.find(r=>r.id==id)),L=F.filter(r=>!skip.includes(r.id)),top='<h1 class="vh">Plan para hacerlas a la vez</h1>';
+ if(!F.length){$('#plan').innerHTML=top+'<p class="lead">Marca con el corazón las galletas que quieras hacer y aquí te saldrá el orden: qué echar en cada bol, qué va a la nevera y qué entra antes al horno.</p><a class="big" href="#todas">Elegir galletas</a>';return}
+ const hoy=`<p class="lead">Un bol por masa. Vas ingrediente a ingrediente y lo repartes en todos los boles antes de pasar al siguiente.</p><h2 style="font-size:21px;margin-top:18px">Hoy hago</h2><div class="chips" style="padding-block:10px 0">${F.map(r=>`<button data-hoy="${r.id}" aria-pressed="${!skip.includes(r.id)}">${r.n} (${cant(r)})</button>`).join('')}</div>`;
+ if(!L.length){$('#plan').innerHTML=top+hoy+'<p class="state" style="margin-top:16px">Marca al menos una.</p>';return}
+ const B=[...L].sort((a,b)=>CLARO.indexOf(a.id)-CLARO.indexOf(b.id)),nb=r=>B.indexOf(r)+1;
+ const bo=r=>`<span class="bo" style="background:${COL[(nb(r)-1)%COL.length]}" aria-label="Bol ${nb(r)}">${nb(r)}</span>`;
+ const id=(r,s)=>`${r.id}.${cant(r)}.${s}`,masa=r=>[...r.p[0][3],...r.p[1][3]];
+ const ronda=k=>{const f=B.flatMap(r=>masa(r).filter(i=>KEY(r.i[i][2])==k).map(i=>[r,i]));if(!f.length)return'';
+  return `<div class="sug"><div class="hd">${k[0].toUpperCase()+k.slice(1)}${f.length>1?`<span>${f.length} boles</span>`:''}</div>${f.map(([r,i])=>conM(r,()=>{const x=r.i[i],g=egg(x),d=k=='huevos'?(g?g[2]:nom(x)):k=='limón'?'ralladura':/blanda|color/.test(x[2])||k==x[2]?'':x[2].includes('alcalinizado')?'alcalinizado':'';return tk(id(r,i),`${bo(r)}<span>${r.n}</span><b>${amt(x)}${k=='limón'?' limón':''}${d?`<br><small>${d}</small>`:''}</b>`)})).join('')}</div>`};
+ const fase=i=>`<div class="duo">${FASE[i].map(ronda).join('')}</div>`;
+ const firma=B.map(r=>r.id+cant(r)).join('_');
+ const act=(k,t,d)=>`<div class="act">${tk(firma+'.'+k,`<span><b style="display:block;margin:0;text-align:left;font:800 20px/1.2 Gabarito,sans-serif">${t}</b>${d}</span>`)}</div>`;
+ const has=s=>L.some(r=>r.id==s),usa=(k)=>B.filter(r=>masa(r).some(i=>KEY(r.i[i][2])==k));
+ const O=ordenHorno(L),W=[...L].filter(r=>espera(r)>=30).sort((a,b)=>espera(b)-espera(a)),C=L.filter(r=>espera(r)<30);
+ const paso=(r,j)=>conM(r,()=>{const[k,t,d,a]=r.p[j],I=all(r);return tk(id(r,'p'+j),`<span><strong>${t}</strong>${a?`<small><strong>${a.map(q=>`${amt(I[q])} ${/^\d|[¼½¾]/.test(amt(I[q]))&&(I[q][1]||egg(I[q]))?'de ':''}${nom(I[q])}`).join(' + ')}</strong></small>`:''}<small>${d}</small></span>`,'st')});
+ let t=null;const horno=O.map((r,n)=>{const h=cortar(r),ini=r.p[2][0]=='frio'?3:2,b=bandejas(r);
+  const aviso=t===null?`Precalienta a ${r.c} ºC`:r.c==t?`Sigue a ${r.c} ºC, no toques el horno`:`${r.c>t?'Sube':'Baja'} el horno a ${r.c} ºC`;t=r.c;
+  return `<div class="sug"><div class="hd"><div>${n+1}. ${r.n}</div>${bo(r)}</div><p><b>${aviso}.</b></p>${Array.from({length:h-ini},(_,j)=>paso(r,ini+j)).join('')}${tk(id(r,'p'+h),`<span><strong>Hornea ${r.m} minutos</strong><small>${piezas(r)} piezas, ${b==1?'1 bandeja':`unas ${b} bandejas`}. ${r.p[h][2]}</small></span>`,'st')}</div>`}).join('');
+ const fin=O.filter(r=>r.p.length>cortar(r)+1),pr=r=>r.id=='medias-lunas'?0:r.p.at(-1)[0]=='frio'?1:2;fin.sort((a,b)=>pr(a)-pr(b));
+ const claras=B.some(r=>r.i.some(x=>/^yema/.test(x[2])))&&!has('coquitos');
+ const N=O.reduce((s,r)=>s+bandejas(r),0),M=O.reduce((s,r)=>s+bandejas(r)*maxMin(r),0);
+ $('#plan').innerHTML=top+hoy+`<div class="prog"><span id="pg"></span><button class="link" data-replan>Empezar de cero</button></div>
+ <h2 class="ph2">1. Prepara</h2><p>Saca todo esto. Es el total de las ${L.length>1?L.length+' galletas':'galletas'}, con rellenos y adornos.</p><div class="sug"><ul class="tot">${totales(L)}</ul></div>
+ ${act('a0',`Pon ${B.length} ${B.length>1?'boles en fila':'bol'}`,`${B.map(r=>`${nb(r)}: ${r.n}`).join('. ')}.${usa('mantequilla').length?' Saca la mantequilla un rato antes para que esté blanda.':''}${claras?' Guarda las claras que sobren: te sirven para hacer coquitos.':''}`)}
+ <h2 class="ph2">2. Grasas y dulce</h2><p>Pon cada bol en la báscula, échale lo suyo y pasa al siguiente.</p>${fase(0)}
+ ${usa('mantequilla').length?act('a1','Bate los boles por orden',`Van de más claro a más oscuro, así no hace falta lavar las varillas entre uno y otro.${has('crujientes')?` El ${nb(R.find(r=>r.id=='crujientes'))} necesita 5 minutos, hasta que blanquee.`:''}${usa('mantequilla').length<B.length?` Deja para luego el ${lista(B.filter(r=>!usa('mantequilla').includes(r)).map(r=>String(nb(r))))}: todavía no hay nada que batir.`:''}`):''}
+ ${[1].map(i=>FASE[1].some(k=>usa(k).length)?`<h2 class="ph2">3. Huevos y líquidos</h2><p>Solo en los boles que salen aquí.</p>${fase(1)}${act('a2','Vuelve a batir esos boles',`Hasta que quede todo unido.${has('coquitos')?` En el ${nb(R.find(r=>r.id=='coquitos'))}, con las varillas limpias y solo hasta que las claras espumen.`:''}`)}`:'').join('')}
+ <h2 class="ph2">4. Secos</h2><p>Échalos sin remover todavía. Primero los que se repiten; las especias y el cacao van al final porque manchan.</p>${fase(2)}
+ ${act('a3','Mezcla cada bol una sola vez','Lo justo para que no se vea harina, otra vez del 1 en adelante. Limpia la cuchara solo si pasas de uno oscuro a uno claro.')}
+ <h2 class="ph2">5. Reposo</h2><div class="sug">${W.map(r=>tk(id(r,'w'),`${bo(r)}<span>${r.n}</span><b>${espera(r)==60?'1 hora':'30 min'}</b>`)).join('')}${C.map(r=>tk(id(r,'w'),`${bo(r)}<span>${r.n}</span><b>${espera(r)?'10 min, fuera':'sin reposo'}</b>`)).join('')}</div>
+ <p style="margin:10px 0 0">${W.length?'Mete primero en la nevera las de arriba. ':''}${C.length&&W.length?'Mientras enfrían, hornea las que no necesitan nevera.':'Mientras, friega los boles y prepara las bandejas.'} Precalienta el horno 15 minutos antes de la primera.</p>
+ <h2 class="ph2">6. Forma y hornea</h2><p>Primero las que antes están listas y, entre ellas, con temperaturas seguidas. Son unas ${N} ${N>1?'bandejas':'bandeja'} y hasta ${M} minutos de horno, contando 16 piezas por bandeja y una cada vez.</p><div class="duo">${horno}</div>
+ ${fin.length?`<h2 class="ph2">7. Termina</h2><p>${fin[0].id=='medias-lunas'&&fin.length>1?'Las medias lunas van primero, aún templadas. El resto':fin[0].id=='medias-lunas'?'Hazlo con las galletas aún templadas. Lo demás':'Hazlo'} con las galletas frías${fin.some(r=>pr(r)==1)?', empezando por las que tienen que cuajar en la nevera':''}.</p><div class="duo">${fin.map(r=>`<div class="sug"><div class="hd"><div>${r.n}</div>${bo(r)}</div>${r.p.slice(cortar(r)+1).map((_,j)=>paso(r,cortar(r)+1+j)).join('')}</div>`).join('')}</div>`:''}`;
+ avance();
+}
+function avance(){const a=[...document.querySelectorAll('#plan [data-p]')],n=a.filter(x=>x.checked).length,e=$('#pg');if(e)e.textContent=n==a.length?'Todo hecho':`${n} de ${a.length} pasos hechos`}
+const VW={plan:['#plan',plan],todas:['#home',home],ideas:['#sug',ideas],favoritas:['#favs',favoritas]};
 function draw(){const h=location.hash.slice(1),r=R.find(r=>r.id==h);if(!r)view=VW[h]?h:'todas';
  for(const k in VW)$(VW[k][0]).hidden=!!r||k!=view;$('#one').hidden=!r;r?one(r):VW[view][1]();
  document.querySelectorAll('#tabs a').forEach(a=>a.hash=='#'+view?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
@@ -181,13 +240,15 @@ addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)retu
  const d=b.dataset,rr=s=>R.find(r=>r.id==s);
  if(d.f)keep(b,()=>{const on=favs.includes(d.f);favs=on?favs.filter(x=>x!=d.f):[...favs,d.f];ls.set('favs',favs);say(on?'Quitada de favoritas':'Añadida a favoritas')});
  if(d.h)keep(b,()=>{have=have.includes(d.h)?have.filter(x=>x!=d.h):[...have,d.h];ls.set('tengo',have)});
+ if(d.hoy)keep(b,()=>{skip=skip.includes(d.hoy)?skip.filter(x=>x!=d.hoy):[...skip,d.hoy];ls.set('hoyno',skip)});
+ if(d.replan!==undefined){hecho.clear();ls.set('plan',[]);draw();say('Plan desmarcado')}
  if(d.clear!==undefined)keep(null,()=>{have=[];ls.set('tengo',have)});
  if(d.add)keep(null,()=>{have=[...new Set([...(have.length?have:BASE),...d.add.split('|')])];ls.set('tengo',have);say('Añadido a tus ingredientes')});
  if(d.mv){const[i,s]=d.mv.split(',').map(Number),id=favs[i];keep(null,()=>{[favs[i],favs[i+s]]=[favs[i+s],favs[i]];ls.set('favs',favs)});const p=favs.indexOf(id);($(`[data-mv="${p},${s}"]:enabled`)||$(`[data-mv="${p},${-s}"]`))?.focus({preventScroll:true})}
  if(d.n){const[id,s]=d.n.split(',');keep(b,()=>setN(rr(id),cant(rr(id))+ +s))}
  if(d.set){const[id,v]=d.set.split(',');keep(b,()=>setN(rr(id),+v))}
  if(b.dataset.del){const key=cur().id+'_'+b.dataset.del;try{await tx('readwrite',s=>s.delete(key));URL.revokeObjectURL(photos[key]);delete photos[key];draw();say('Foto quitada')}catch{say('No se ha podido quitar la foto. Prueba otra vez.')}}});
-addEventListener('change',async e=>{const t=e.target;if(t.dataset.q){setN(R.find(r=>r.id==t.dataset.q),+t.value);return draw()}const r=cur();if(!r)return;
+addEventListener('change',async e=>{const t=e.target;if(t.dataset.p){t.checked?hecho.add(t.dataset.p):hecho.delete(t.dataset.p);ls.set('plan',[...hecho]);return avance()}if(t.dataset.q){setN(R.find(r=>r.id==t.dataset.q),+t.value);return draw()}const r=cur();if(!r)return;
  if(t.id=='eq'){const v=parseFloat(t.value);if(v>=1&&v<=200){eq=v;ls.set('eq',v)}one(r)}
  if(t.dataset.i!==undefined){const s=new Set(ls.get('ok-'+r.id,[]));t.checked?s.add(+t.dataset.i):s.delete(+t.dataset.i);ls.set('ok-'+r.id,[...s])}
  if(t.dataset.up&&t.files[0]){const f=t.files[0],key=r.id+'_'+t.dataset.up;if(!f.type.startsWith('image/'))return say('Elige una imagen.');
