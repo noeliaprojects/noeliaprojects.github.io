@@ -106,19 +106,17 @@ const step=(r,k,i)=>{seed=99+i;return `<svg viewBox="0 0 320 188" role="img" ari
 const $=q=>document.querySelector(q),ls={get(k,d){try{return JSON.parse(localStorage.getItem('galletas:'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('galletas:'+k,JSON.stringify(v))}catch{}}};
 let tag='Todas',mult=1,eq=ls.get('eq',10),photos={},db=null;
 const num=n=>{const f={.25:'¼',.5:'½',.75:'¾'},w=Math.floor(n),d=n-w;return f[d]?(w||'')+f[d]:String(Math.round(n*10)/10).replace('.',',')};
-// Piezas que no se pueden partir a ojo: si no sale un número entero, se pasan a gramos
-const EGG=[[/^yemas?/,18,'yema'],[/^claras?/,33,'clara'],[/^huevos?/,50,'huevo batido']];
-const egg=([q,u,n])=>{const g=u==''&&EGG.find(e=>e[0].test(n)),v=q*mult;return g&&Math.abs(v-Math.round(v))>.12||g&&v<.88?g:null};
-const amt=x=>{const [q,u,n]=x,v=q*mult,g=egg(x);
- if(g)return `${Math.max(1,Math.round(v*g[1]))} g`;
+// Huevos, yemas y claras: siempre piezas enteras, mínimo una
+const EGG=/^(yema|clara|huevo)s?/,piezasH=q=>Math.max(1,Math.round(q*mult));
+const amt=x=>{const [q,u,n]=x,v=q*mult;
+ if(EGG.test(n))return String(piezasH(q));
  if(u=='E')return `${num(Math.max(.5,Math.round(v/eq*2)/2))} ml`;
  if(u=='pizca')return '1 pizca';
  if(u=='g'||u=='ml')return `${num(v<10?Math.max(.5,Math.round(v*2)/2):Math.round(v))} ${u}`;
  const c=Math.max(.25,Math.round(v*4)/4);
  if(u.startsWith('cdta'))return `${num(c)} ${c>1?'cdtas':'cdta'}`;
  return num(/^lim/.test(n)?c:Math.round(v))};
-const nom=x=>{const g=egg(x);if(g)return `${g[2]} (1 ${g[2].split(' ')[0]} son unos ${g[1]} g)`;
- if(x[1]==''&&EGG.some(e=>e[0].test(x[2]))){const n=Math.round(x[0]*mult),s=x[2].replace(/^(yema|clara|huevo)s?/,(_,w)=>w+(n>1?'s':''));return s}return x[2]};
+const nom=x=>EGG.test(x[2])?x[2].replace(EGG,(_,w)=>w+(piezasH(x[0])>1?'s':'')):x[2];
 const cant=r=>ls.get('n-'+r.id,r.s),setN=(r,v)=>{v=Math.round(v);if(v>=1&&v<=300)ls.set('n-'+r.id,v)};
 // ---------- Ingredientes
 const K=[['aceite de coco',/aceite de coco/],['aceite de girasol',/girasol/],['leche en polvo',/leche en polvo/],['nuez moscada',/moscada/],['edulcorante líquido',/edulcorante/],['mantequilla',/mantequilla/],['queso crema',/queso/],['dextrosa',/dextrosa/],['huevos',/huevo/],['harina',/harina/],['maicena',/maicena/],['almendra molida',/almendra/],['avellana molida',/avellana/],['nueces',/nueces/],['coco rallado',/coco/],['cacao puro',/cacao/],['leche',/leche/],['levadura química',/levadura/],['canela',/canela/],['jengibre molido',/jengibre/],['clavo molido',/clavo/],['vainilla sin azúcar',/vainilla/],['limón',/lim[oó]n/]];
@@ -163,7 +161,7 @@ function one(r){
  $('#one').innerHTML=`<div class="top"><div class="card"><div class="pic">${pic(r,'final',hero(r))}</div>${heart(r)}</div><div class="txt"><a class="back" href="#${view}">Volver</a><h1>${r.n}</h1><div class="facts"><div><b>${r.c} ºC</b><span>horno</span></div><div><b>${r.m} min</b><span>tiempo</span></div><div><b>${N}</b><span>${r.u?'galletas '+r.u:'galletas'}</span></div></div><div class="ph"><a href="https://www.google.com/search?udm=2&q=${encodeURIComponent(r.q)}" target="_blank" rel="noopener">Ver fotos reales</a>${btn(r,'final')}</div></div></div>
  <div class="in"><div class="cols"><section><h2>Ingredientes</h2><div class="seg" role="group" aria-label="Cuántas galletas quieres hacer"><div class="qty">Quiero hacer <button class="sq" data-n="${r.id},-1" aria-label="Una menos">−</button><input type="number" inputmode="numeric" min="1" max="300" id="qty" data-q="${r.id}" value="${N}" aria-label="Número de galletas"><button class="sq" data-n="${r.id},1" aria-label="Una más">+</button></div>${[...new Set([10,15,20,30,r.s])].sort((a,b)=>a-b).map(v=>`<button data-set="${r.id},${v}" aria-pressed="${v==N}">${v}</button>`).join('')}${I.some(x=>x[1]=='E')?`<label for="eq">1 ml de mi edulcorante equivale a <input id="eq" type="number" inputmode="decimal" min="1" max="200" value="${eq}"> g de azúcar. Míralo en tu bote.</label>`:''}</div>
  <ul class="ing">${r.i.map(li).join('')}</ul>${r.x?`<h3>${r.x[0]}</h3><ul class="ing">${r.x[1].map((x,i)=>li(x,i+r.i.length)).join('')}</ul>`:''}<div class="tip"><b>Ojo:</b> ${r.k}</div></section>
- <section><h2>Cómo se hace</h2><ol class="steps">${r.p.map(([k,t,d,a],i)=>`<li>${pic(r,'p'+i,step(r,k,i))}<div class="b"><h3>${i+1}. ${t}</h3>${a?`<ol class="add">${a.map(j=>`<li>${amt(I[j])} ${/^\d|½/.test(amt(I[j]))&&(I[j][1]||egg(I[j]))?'de ':''}${nom(I[j])}</li>`).join('')}</ol>`:''}<p>${k=='horno'?`<b>${r.c} ºC, ${r.m} minutos.</b> `:''}${d}</p><div class="ph">${btn(r,'p'+i)}</div></div></li>`).join('')}</ol><p>Cantidades adaptadas y sin probar: hornea 2 o 3 de muestra antes de la tanda entera.</p></section></div></div>`;
+ <section><h2>Cómo se hace</h2><ol class="steps">${r.p.map(([k,t,d,a],i)=>`<li>${pic(r,'p'+i,step(r,k,i))}<div class="b"><h3>${i+1}. ${t}</h3>${a?`<ol class="add">${a.map(j=>`<li>${amt(I[j])} ${/^\d|½/.test(amt(I[j]))&&I[j][1]?'de ':''}${nom(I[j])}</li>`).join('')}</ol>`:''}<p>${k=='horno'?`<b>${r.c} ºC, ${r.m} minutos.</b> `:''}${d}</p><div class="ph">${btn(r,'p'+i)}</div></div></li>`).join('')}</ol><p>Los huevos van redondeados a piezas enteras: si la masa se pega, añade harina a cucharadas; si se desmiga, leche a cucharaditas.</p><p>Cantidades adaptadas y sin probar: hornea 2 o 3 de muestra antes de la tanda entera.</p></section></div></div>`;
 }
 let last=null,view='todas';
 // ---------- Plan para hacer varias a la vez
@@ -180,7 +178,7 @@ const cortar=r=>r.p.findIndex(p=>p[0]=='horno');
 function ordenHorno(l){const out=[];let t=null;
  for(const w of [...new Set(l.map(espera))].sort((a,b)=>a-b)){const g=l.filter(r=>espera(r)==w).sort((a,b)=>a.c-b.c);if(t!==null&&Math.abs(g.at(-1).c-t)<Math.abs(g[0].c-t))g.reverse();out.push(...g);t=out.at(-1).c}return out}
 function totales(l){const T={};let ye=0,cl=0,en=0,zu=0;
- l.forEach(r=>{const m=cant(r)/r.s;all(r).forEach(([q,u,n])=>{if(n=='agua')return;const v=q*m;if(/^yema/.test(n))ye+=v;else if(/^clara/.test(n))cl+=v;else if(/^huevo/.test(n))en+=v;const k=KEY(n);if(k=='limón'&&u)return;const U=u=='E'?'ml':u.startsWith('cdta')?'cdtas':u;((T[k]??={})[U]??=0);T[k][U]+=u=='E'?v/eq:v})});
+ l.forEach(r=>{const m=cant(r)/r.s;all(r).forEach(([q,u,n])=>{if(n=='agua')return;const v=q*m;const ent=Math.max(1,Math.round(v));if(/^yema/.test(n))ye+=ent;else if(/^clara/.test(n))cl+=ent;else if(/^huevo/.test(n))en+=ent;const k=KEY(n);if(k=='limón'&&u)return;const U=u=='E'?'ml':u.startsWith('cdta')?'cdtas':u;((T[k]??={})[U]??=0);T[k][U]+=u=='E'?v/eq:v})});
  const up=v=>Math.ceil(v-.12);
  return [...ORD,'sal'].filter(k=>T[k]).map(k=>{let s;
   if(k=='huevos'){const p=[en&&`${up(en)} ${up(en)>1?'enteros':'entero'}`,ye&&`la yema de ${up(ye)}`,cl&&`la clara de ${up(cl)}`].filter(Boolean);const c=up(en)+Math.max(up(ye),up(cl));return `<li><b>${c}</b> ${c>1?'huevos':'huevo'}: ${lista(p)}</li>`}
@@ -197,13 +195,13 @@ function plan(){
  const bo=r=>`<span class="bo" style="background:${COL[(nb(r)-1)%COL.length]}" aria-label="Bol ${nb(r)}">${nb(r)}</span>`;
  const id=(r,s)=>`${r.id}.${cant(r)}.${s}`,masa=r=>[...r.p[0][3],...r.p[1][3]];
  const ronda=k=>{const f=B.flatMap(r=>masa(r).filter(i=>KEY(r.i[i][2])==k).map(i=>[r,i]));if(!f.length)return'';
-  return `<div class="sug"><div class="hd">${k[0].toUpperCase()+k.slice(1)}${f.length>1?`<span>${f.length} boles</span>`:''}</div>${f.map(([r,i])=>conM(r,()=>{const x=r.i[i],g=egg(x),d=k=='huevos'?(g?g[2]:nom(x)):k=='limón'?'ralladura':/blanda|color/.test(x[2])||k==x[2]?'':x[2].includes('alcalinizado')?'alcalinizado':'';return tk(id(r,i),`${bo(r)}<span>${r.n}</span><b>${amt(x)}${k=='limón'?' limón':''}${d?`<br><small>${d}</small>`:''}</b>`)})).join('')}</div>`};
+  return `<div class="sug"><div class="hd">${k[0].toUpperCase()+k.slice(1)}${f.length>1?`<span>${f.length} boles</span>`:''}</div>${f.map(([r,i])=>conM(r,()=>{const x=r.i[i],d=k=='huevos'?nom(x):k=='limón'?'ralladura':/blanda|color/.test(x[2])||k==x[2]?'':x[2].includes('alcalinizado')?'alcalinizado':'';return tk(id(r,i),`${bo(r)}<span>${r.n}</span><b>${amt(x)}${k=='limón'?' limón':''}${d?`<br><small>${d}</small>`:''}</b>`)})).join('')}</div>`};
  const fase=i=>`<div class="duo">${FASE[i].map(ronda).join('')}</div>`;
  const firma=B.map(r=>r.id+cant(r)).join('_');
  const act=(k,t,d)=>`<div class="act">${tk(firma+'.'+k,`<span><b style="display:block;margin:0;text-align:left;font:800 20px/1.2 Gabarito,sans-serif">${t}</b>${d}</span>`)}</div>`;
  const has=s=>L.some(r=>r.id==s),usa=(k)=>B.filter(r=>masa(r).some(i=>KEY(r.i[i][2])==k));
  const O=ordenHorno(L),W=[...L].filter(r=>espera(r)>=30).sort((a,b)=>espera(b)-espera(a)),C=L.filter(r=>espera(r)<30);
- const paso=(r,j)=>conM(r,()=>{const[k,t,d,a]=r.p[j],I=all(r);return tk(id(r,'p'+j),`<span><strong>${t}</strong>${a?`<small><strong>${a.map(q=>`${amt(I[q])} ${/^\d|[¼½¾]/.test(amt(I[q]))&&(I[q][1]||egg(I[q]))?'de ':''}${nom(I[q])}`).join(' + ')}</strong></small>`:''}<small>${d}</small></span>`,'st')});
+ const paso=(r,j)=>conM(r,()=>{const[k,t,d,a]=r.p[j],I=all(r);return tk(id(r,'p'+j),`<span><strong>${t}</strong>${a?`<small><strong>${a.map(q=>`${amt(I[q])} ${/^\d|[¼½¾]/.test(amt(I[q]))&&I[q][1]?'de ':''}${nom(I[q])}`).join(' + ')}</strong></small>`:''}<small>${d}</small></span>`,'st')});
  let t=null;const horno=O.map((r,n)=>{const h=cortar(r),ini=r.p[2][0]=='frio'?3:2,b=bandejas(r);
   const aviso=t===null?`Precalienta a ${r.c} ºC`:r.c==t?`Sigue a ${r.c} ºC, no toques el horno`:`${r.c>t?'Sube':'Baja'} el horno a ${r.c} ºC`;t=r.c;
   return `<div class="sug"><div class="hd"><div>${n+1}. ${r.n}</div>${bo(r)}</div><p><b>${aviso}.</b></p>${Array.from({length:h-ini},(_,j)=>paso(r,ini+j)).join('')}${tk(id(r,'p'+h),`<span><strong>Hornea ${r.m} minutos</strong><small>${piezas(r)} piezas, ${b==1?'1 bandeja':`unas ${b} bandejas`}. ${r.p[h][2]}</small></span>`,'st')}</div>`}).join('');
@@ -217,7 +215,7 @@ function plan(){
  ${usa('mantequilla').length?act('a1','Bate los boles por orden',`Van de más claro a más oscuro, así no hace falta lavar las varillas entre uno y otro.${has('crujientes')?` El ${nb(R.find(r=>r.id=='crujientes'))} necesita 5 minutos, hasta que blanquee.`:''}${usa('mantequilla').length<B.length?` Deja para luego el ${lista(B.filter(r=>!usa('mantequilla').includes(r)).map(r=>String(nb(r))))}: todavía no hay nada que batir.`:''}`):''}
  ${[1].map(i=>FASE[1].some(k=>usa(k).length)?`<h2 class="ph2">3. Huevos y líquidos</h2><p>Solo en los boles que salen aquí.</p>${fase(1)}${act('a2','Vuelve a batir esos boles',`Hasta que quede todo unido.${has('coquitos')?` En el ${nb(R.find(r=>r.id=='coquitos'))}, con las varillas limpias y solo hasta que las claras espumen.`:''}`)}`:'').join('')}
  <h2 class="ph2">4. Secos</h2><p>Échalos sin remover todavía. Primero los que se repiten; las especias y el cacao van al final porque manchan.</p>${fase(2)}
- ${act('a3','Mezcla cada bol una sola vez','Lo justo para que no se vea harina, otra vez del 1 en adelante. Limpia la cuchara solo si pasas de uno oscuro a uno claro.')}
+ ${act('a3','Mezcla cada bol una sola vez','Lo justo para que no se vea harina, otra vez del 1 en adelante. Los huevos van redondeados a piezas enteras: si una masa se pega, añade harina a cucharadas; si se desmiga, leche a cucharaditas.')}
  <h2 class="ph2">5. Reposo</h2><div class="sug">${W.map(r=>tk(id(r,'w'),`${bo(r)}<span>${r.n}</span><b>${espera(r)==60?'1 hora':'30 min'}</b>`)).join('')}${C.map(r=>tk(id(r,'w'),`${bo(r)}<span>${r.n}</span><b>${espera(r)?'10 min, fuera':'sin reposo'}</b>`)).join('')}</div>
  <p style="margin:10px 0 0">${W.length?'Mete primero en la nevera las de arriba. ':''}${C.length&&W.length?'Mientras enfrían, hornea las que no necesitan nevera.':'Mientras, friega los boles y prepara las bandejas.'} Precalienta el horno 15 minutos antes de la primera.</p>
  <h2 class="ph2">6. Forma y hornea</h2><p>Primero las que antes están listas y, entre ellas, con temperaturas seguidas. Son unas ${N} ${N>1?'bandejas':'bandeja'} y hasta ${M} minutos de horno, contando 16 piezas por bandeja y una cada vez.</p><div class="duo">${horno}</div>
