@@ -37,12 +37,41 @@ header p{margin:8px 0 0;max-width:56ch}
 #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:18px;padding-bottom:40px}
 #grid a{display:block;text-decoration:none;color:inherit;background:var(--soft);border-radius:18px;overflow:hidden}
 .pic{aspect-ratio:8/5;overflow:hidden}.pic>*{height:100%;object-fit:cover}
+body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+#tabs{position:fixed;inset:auto 0 0;z-index:5;display:grid;grid-template-columns:repeat(3,1fr);background:var(--bg);border-top:1.5px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+#tabs a{display:flex;align-items:center;justify-content:center;text-align:center;min-height:60px;padding:0 6px;font-weight:600;font-size:15px;line-height:1.2;text-decoration:none;color:inherit;border-top:4px solid transparent}
+#tabs a[aria-current]{border-color:var(--acc);color:var(--acc)}
+.card{position:relative}.card>a{height:100%}
+.fav{position:absolute;top:10px;right:10px;width:46px;height:46px;border:0;border-radius:50%;background:#fff;color:#b3202c;padding:11px}
+.fav svg{fill:none;stroke:currentColor;stroke-width:2.2}.fav[aria-pressed=true]{background:#fff!important;color:#b3202c!important}.fav[aria-pressed=true] svg{fill:currentColor}
+.pan{background:var(--soft);border-radius:18px;margin-top:18px;padding:4px 16px}
+.pan summary{min-height:52px;display:flex;align-items:center;justify-content:space-between;gap:12px;font:800 21px/1.15 Gabarito,sans-serif;cursor:pointer;list-style:none}
+.pan summary::-webkit-details-marker{display:none}.pan summary span{font:600 15px Figtree,sans-serif;flex:none}
+.pan p{margin:0;font-size:15px}.pan .chips{padding-block:12px}
+.chips button{background:var(--bg)}
+.link{border:0;background:none;min-height:44px;padding:0;font-weight:600;text-decoration:underline;color:var(--acc)}
+.state{margin:0 0 16px;font-weight:600}
+.vh{font-size:clamp(30px,7vw,44px);padding-top:26px}.lead{margin:8px 0 0;max-width:60ch}
+.grp{margin-top:26px}.grp>h2{font-size:24px}
+.sug{background:var(--soft);border-radius:18px;padding:14px 16px;margin-top:12px}.sug>b{font:800 19px/1.2 Gabarito,sans-serif;display:block}
+.rows{list-style:none;margin:8px 0 0;padding:0}.rows a{display:flex;align-items:center;gap:12px;min-height:64px;color:inherit;text-decoration:none;font-weight:600}
+.rows small{display:block;font-weight:400;font-size:14px}.mini{flex:0 0 80px;width:80px;height:52px;border-radius:10px;overflow:hidden}.mini>*{height:100%;object-fit:cover}
+#favl{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:12px}
+#favl li{background:var(--soft);border-radius:18px;padding:12px 14px}#favl .r1{display:flex;align-items:center;gap:12px;color:inherit;text-decoration:none;font:800 20px/1.15 Gabarito,sans-serif}
+.pos{flex:none;font:800 24px Gabarito,sans-serif;color:var(--acc);min-width:24px}
+.ctl{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;margin-top:10px}
+.ctl>div{display:flex;gap:8px;align-items:center}
+.sq{width:46px;height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font:800 22px/1 Gabarito,sans-serif}.sq:disabled{opacity:.35}
+.ctl input,.seg .qty input{width:68px;height:46px;font-size:17px;font-weight:600;text-align:center;border:1.5px solid var(--line);border-radius:12px;background:var(--bg)}
+.qty{display:flex;gap:8px;align-items:center;flex-basis:100%;font-weight:600}
 #grid h2{font-size:23px;padding:14px 16px 4px}#grid p{margin:0;padding:0 16px 16px}
 </style>
 <main id="home">
 <header><div class="in"><h1>Mis galletas de Navidad</h1><p>15 recetas sin azúcar, con edulcorante líquido o dextrosa. Toca una para ver los pasos.</p><button id="inst">Descargar en el móvil</button><div id="how" hidden></div></div></header>
-<div class="in"><div class="chips" id="chips" role="group" aria-label="Filtrar"></div><div id="grid"></div></div>
+<div class="in"><details class="pan" id="pan"><summary>¿Qué tienes en casa?<span id="pn"></span></summary><p>Marca tus ingredientes y te salen las galletas que puedes hacer. La sal y el agua las doy por hechas.</p><div class="chips" id="have" role="group" aria-label="Ingredientes que tienes"></div></details><div class="chips" id="chips" role="group" aria-label="Filtrar"></div><p class="state" id="st" role="status" hidden></p><div id="grid"></div></div>
 </main>
+<main id="sug" class="in" hidden></main>
+<main id="favs" class="in" hidden></main>
 <style>
 #one .top{display:grid;gap:0;background:var(--red);color:#fff}
 #one .top .txt{padding:20px 16px 24px}
@@ -64,9 +93,10 @@ header p{margin:8px 0 0;max-width:56ch}
 .ph button,.ph a,.ph label{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1.5px solid currentColor;border-radius:22px;background:none;font-weight:600;font-size:15px;color:inherit;text-decoration:none;cursor:pointer}
 .ph input{position:absolute;opacity:0;width:1px;height:1px}.ph label:focus-within{outline:3px solid #f2b632}
 .tip{background:#f6c445;color:#351712;border-radius:18px;padding:16px;margin:24px 0}
-#msg{position:fixed;inset:auto 16px 16px;background:#351712;color:#fff;border-radius:14px;padding:14px 16px;max-width:520px;margin:auto}
+#msg{position:fixed;z-index:6;inset:auto 16px 84px;background:#351712;color:#fff;border-radius:14px;padding:14px 16px;max-width:520px;margin:auto}
 @media(min-width:800px){#one .top{grid-template-columns:1fr 1fr;align-items:center}#one .top .txt{padding:24px 32px}.cols{display:grid;grid-template-columns:5fr 7fr;gap:40px}}
 </style>
 <main id="one" hidden></main>
+<nav id="tabs" aria-label="Apartados"><a href="#todas">Galletas</a><a href="#ideas">Con lo que tengo</a><a href="#favoritas">Favoritas</a></nav>
 <div id="msg" role="status" hidden></div>
 <script src="app.js" defer></script></body></html>

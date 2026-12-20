@@ -104,34 +104,90 @@ rellena:r=>{const c=dough(r),f=r.id=='negras'?'#fffaf2':'#ffe24d';return `<ellip
 const step=(r,k,i)=>{seed=99+i;return `<svg viewBox="0 0 320 188" role="img" aria-label="Dibujo del paso"><rect width="320" height="188" fill="${BG[r.id]}"/>${S[k](r,dough(r))}</svg>`};
 // ---------- Estado
 const $=q=>document.querySelector(q),ls={get(k,d){try{return JSON.parse(localStorage.getItem('galletas:'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('galletas:'+k,JSON.stringify(v))}catch{}}};
-let tag='Todas',mult=ls.get('mult',1),eq=ls.get('eq',10),photos={},db=null;
+let tag='Todas',mult=1,eq=ls.get('eq',10),photos={},db=null;
 const num=n=>{const f={.25:'¼',.5:'½',.75:'¾'},w=Math.floor(n),d=n-w;return f[d]?(w||'')+f[d]:String(Math.round(n*10)/10).replace('.',',')};
-const amt=([q,u,n])=>{if(u=='E')return `${num(Math.max(.5,Math.round(q*mult/eq*2)/2))} ml`;if(u=='pizca')return '1 pizca';const v=q*mult;if(u=='g'||u=='ml')return `${num(v<10?v:Math.round(v))} ${u}`;if(u.startsWith('cdta'))return `${num(v)} ${v>1?'cdtas':'cdta'}`;return num(v)};
+// Piezas que no se pueden partir a ojo: si no sale un número entero, se pasan a gramos
+const EGG=[[/^yemas?/,18,'yema'],[/^claras?/,33,'clara'],[/^huevos?/,50,'huevo batido']];
+const egg=([q,u,n])=>{const g=u==''&&EGG.find(e=>e[0].test(n)),v=q*mult;return g&&Math.abs(v-Math.round(v))>.12||g&&v<.88?g:null};
+const amt=x=>{const [q,u,n]=x,v=q*mult,g=egg(x);
+ if(g)return `${Math.max(1,Math.round(v*g[1]))} g`;
+ if(u=='E')return `${num(Math.max(.5,Math.round(v/eq*2)/2))} ml`;
+ if(u=='pizca')return '1 pizca';
+ if(u=='g'||u=='ml')return `${num(v<10?Math.max(.5,Math.round(v*2)/2):Math.round(v))} ${u}`;
+ const c=Math.max(.25,Math.round(v*4)/4);
+ if(u.startsWith('cdta'))return `${num(c)} ${c>1?'cdtas':'cdta'}`;
+ return num(/^lim/.test(n)?c:Math.round(v))};
+const nom=x=>{const g=egg(x);if(g)return `${g[2]} (1 ${g[2].split(' ')[0]} son unos ${g[1]} g)`;
+ if(x[1]==''&&EGG.some(e=>e[0].test(x[2]))){const n=Math.round(x[0]*mult),s=x[2].replace(/^(yema|clara|huevo)s?/,(_,w)=>w+(n>1?'s':''));return s}return x[2]};
+const cant=r=>ls.get('n-'+r.id,r.s),setN=(r,v)=>{v=Math.round(v);if(v>=1&&v<=300)ls.set('n-'+r.id,v)};
+// ---------- Ingredientes
+const K=[['aceite de coco',/aceite de coco/],['aceite de girasol',/girasol/],['leche en polvo',/leche en polvo/],['nuez moscada',/moscada/],['edulcorante líquido',/edulcorante/],['mantequilla',/mantequilla/],['queso crema',/queso/],['dextrosa',/dextrosa/],['huevos',/huevo/],['harina',/harina/],['maicena',/maicena/],['almendra molida',/almendra/],['avellana molida',/avellana/],['nueces',/nueces/],['coco rallado',/coco/],['cacao puro',/cacao/],['leche',/leche/],['levadura química',/levadura/],['canela',/canela/],['jengibre molido',/jengibre/],['clavo molido',/clavo/],['vainilla sin azúcar',/vainilla/],['limón',/lim[oó]n/]];
+const ORD=['mantequilla','harina','edulcorante líquido','huevos','dextrosa','leche','levadura química','almendra molida','coco rallado','cacao puro','queso crema','canela','limón','vainilla sin azúcar','jengibre molido','nueces','avellana molida','maicena','aceite de coco','aceite de girasol','leche en polvo','nuez moscada','clavo molido'];
+const OPT={'coco-choco':['leche en polvo'],speculoos:['clavo molido'],'medias-lunas':['dextrosa'],jengibre:['dextrosa','cacao puro','nuez moscada']};
+const BASE=ORD.slice(0,4);
+const need=r=>[...new Set(all(r).map(x=>K.find(k=>k[1].test(x[2]))?.[0]).filter(Boolean))];
+const miss=(r,have)=>{const m=need(r).filter(k=>!have.includes(k)),o=OPT[r.id]||[];return{req:ORD.filter(k=>m.includes(k)&&!o.includes(k)),opt:ORD.filter(k=>m.includes(k)&&o.includes(k))}};
+let have=ls.get('tengo',[]).filter(k=>ORD.includes(k)),favs=ls.get('favs',[]).filter(id=>R.some(r=>r.id==id));
+const lista=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' y '+a.at(-1);
+const heart=r=>`<button class="fav" data-f="${r.id}" aria-pressed="${favs.includes(r.id)}" aria-label="Favorita: ${r.n}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C5 15.5 2.5 12 2.5 8.3A4.8 4.8 0 0 1 12 6.6a4.8 4.8 0 0 1 9.5 1.7c0 3.7-2.5 7.2-9.5 12.2Z"/></svg></button>`;
+const chipsI=()=>ORD.map(k=>`<button data-h="${k}" aria-pressed="${have.includes(k)}">${k[0].toUpperCase()+k.slice(1)}</button>`).join('')+(have.length?'<button class="link" data-clear>Borrar todo</button>':'');
 const all=r=>r.i.concat(r.x?r.x[1]:[]);
 const pic=(r,k,draw)=>{const id=photos[r.id+'_'+k];return id?`<img src="${id}" alt="Tu foto">`:draw};
 const btn=(r,k)=>!db?'':photos[r.id+'_'+k]?`<button data-del="${k}">Quitar foto</button>`:`<label>Añadir mi foto<input type="file" accept="image/*" data-up="${k}" id="f-${k}"></label>`;
 function home(){
  const tags=['Todas',...new Set(R.flatMap(r=>r.t))];
+ $('#have').innerHTML=chipsI();$('#pn').textContent=have.length?`${have.length} marcados`:'Marcar';
  $('#chips').innerHTML=tags.map(t=>`<button aria-pressed="${t==tag}" data-t="${t}">${t}</button>`).join('');
- $('#grid').innerHTML=R.filter(r=>tag=='Todas'||r.t.includes(tag)).map(r=>`<a href="#${r.id}"><div class="pic">${pic(r,'final',hero(r))}</div><h2>${r.n}</h2><p>${r.c} ºC, ${r.m} min. Salen ${r.s} ${r.u||''}</p></a>`).join('');
+ const L=R.filter(r=>(tag=='Todas'||r.t.includes(tag))&&(!have.length||!miss(r,have).req.length)),st=$('#st');
+ st.hidden=!have.length;st.innerHTML=L.length?`Puedes hacer ${L.length} con lo que has marcado.`:'Con lo marcado todavía no sale ninguna. <a href="#ideas" style="color:var(--acc)">Mira qué te falta</a>';
+ $('#grid').innerHTML=L.map(r=>{const o=have.length?miss(r,have).opt:[];return `<div class="card"><a href="#${r.id}"><div class="pic">${pic(r,'final',hero(r))}</div><h2>${r.n}</h2><p>${r.c} ºC, ${r.m} min. Salen ${cant(r)} ${r.u||''}${o.length?`<br>Puedes hacerla sin ${lista(o)}.`:''}</p></a>${heart(r)}</div>`}).join('');
+}
+const row=(r,t)=>`<li><a href="#${r.id}"><span class="mini">${pic(r,'final',hero(r))}</span><span>${r.n}${t?`<small>${t}</small>`:''}</span></a></li>`;
+function ideas(){
+ const H=have.length?have:BASE,G={};
+ R.forEach(r=>{const m=miss(r,H),k=m.req.join('|');(G[k]??={req:m.req,l:[]}).l.push([r,m.opt])});
+ const g=Object.values(G).sort((a,b)=>a.req.length-b.req.length||b.l.length-a.l.length),ya=g.find(x=>!x.req.length);
+ const rows=x=>`<ul class="rows">${x.l.map(([r,o])=>row(r,o.length?`${lista(o)}: opcional`:'')).join('')}</ul>`;
+ const op=$('#pan2')?.open??false;
+ $('#sug').innerHTML=`<h1 class="vh">Con lo que tengo</h1><p class="lead">${have.length?`Tienes ${lista(ORD.filter(k=>have.includes(k)))}.`:`No has marcado nada, así que parto de la base que más se repite: ${lista(BASE)}.`}</p>
+ <details class="pan" id="pan2" ${op?'open':''}><summary>Cambiar ingredientes<span>${have.length||'Marcar'}</span></summary><div class="chips">${chipsI()}</div></details>
+ <section class="grp"><h2>Con estos ingredientes puedes hacer</h2><div class="sug">${ya?rows(ya):'Todavía ninguna. Mira abajo qué te falta.'}</div></section>`
+ +[[1,1,'Si añades una cosa más'],[2,2,'Si añades dos cosas'],[3,99,'Si añades tres o más']].map(([a,b,t])=>{const l=g.filter(x=>x.req.length>=a&&x.req.length<=b);return l.length?`<section class="grp"><h2>${t}</h2>${l.map(x=>`<div class="sug"><b>+ ${lista(x.req)}</b>${rows(x)}<button class="link" data-add="${x.req.join('|')}">Ya lo tengo</button></div>`).join('')}</section>`:''}).join('');
+}
+function favoritas(){
+ $('#favs').innerHTML=`<h1 class="vh">Favoritas</h1><p class="lead">${favs.length?'Ponlas en el orden en que quieres hacerlas y elige cuántas.':'Toca el corazón de una galleta y aparecerá aquí, para ordenarlas y decidir cuántas haces.'}</p><ol id="favl">${favs.map((id,i)=>{const r=R.find(r=>r.id==id);return `<li><a class="r1" href="#${id}"><span class="pos">${i+1}</span><span class="mini">${pic(r,'final',hero(r))}</span><span>${r.n}</span></a><div class="ctl"><div><button class="sq" data-mv="${i},-1" ${i?'':'disabled'} aria-label="Subir ${r.n}">↑</button><button class="sq" data-mv="${i},1" ${i<favs.length-1?'':'disabled'} aria-label="Bajar ${r.n}">↓</button></div><div><button class="sq" data-n="${id},-1" aria-label="Menos">−</button><input type="number" inputmode="numeric" min="1" max="300" id="q-${id}" data-q="${id}" value="${cant(r)}" aria-label="Cuántas ${r.n}"><button class="sq" data-n="${id},1" aria-label="Más">+</button></div><button class="link" data-f="${id}">Quitar</button></div></li>`}).join('')}</ol>${favs.length?'':'<p><a href="#todas" style="color:var(--acc);font-weight:600">Ver las galletas</a></p>'}`;
 }
 function one(r){
- const I=all(r),done=ls.get('ok-'+r.id,[]),li=(x,i)=>`<li><label><input type="checkbox" data-i="${i}" id="i${i}" ${done.includes(i)?'checked':''}><b>${amt(x)}</b><span>${x[2]}</span></label></li>`;
- $('#one').innerHTML=`<div class="top"><div class="pic">${pic(r,'final',hero(r))}</div><div class="txt"><a class="back" href="#">Volver a todas</a><h1>${r.n}</h1><div class="facts"><div><b>${r.c} ºC</b><span>horno</span></div><div><b>${r.m} min</b><span>tiempo</span></div><div><b>${num(r.s*mult)}</b><span>${r.u?'galletas '+r.u:'galletas'}</span></div></div><div class="ph"><a href="https://www.google.com/search?udm=2&q=${encodeURIComponent(r.q)}" target="_blank" rel="noopener">Ver fotos reales</a>${btn(r,'final')}</div></div></div>
- <div class="in"><div class="cols"><section><h2>Ingredientes</h2><div class="seg" role="group" aria-label="Tamaño de la tanda">${[[.5,'Media tanda'],[1,'Una'],[2,'Doble']].map(([v,t])=>`<button data-m="${v}" aria-pressed="${v==mult}">${t}</button>`).join('')}${I.some(x=>x[1]=='E')?`<label for="eq">1 ml de mi edulcorante equivale a <input id="eq" type="number" inputmode="decimal" min="1" max="200" value="${eq}"> g de azúcar. Míralo en tu bote.</label>`:''}</div>
+ mult=cant(r)/r.s;const N=cant(r);
+ const I=all(r),done=ls.get('ok-'+r.id,[]),li=(x,i)=>`<li><label><input type="checkbox" data-i="${i}" id="i${i}" ${done.includes(i)?'checked':''}><b>${amt(x)}</b><span>${nom(x)}</span></label></li>`;
+ $('#one').innerHTML=`<div class="top"><div class="card"><div class="pic">${pic(r,'final',hero(r))}</div>${heart(r)}</div><div class="txt"><a class="back" href="#${view}">Volver</a><h1>${r.n}</h1><div class="facts"><div><b>${r.c} ºC</b><span>horno</span></div><div><b>${r.m} min</b><span>tiempo</span></div><div><b>${N}</b><span>${r.u?'galletas '+r.u:'galletas'}</span></div></div><div class="ph"><a href="https://www.google.com/search?udm=2&q=${encodeURIComponent(r.q)}" target="_blank" rel="noopener">Ver fotos reales</a>${btn(r,'final')}</div></div></div>
+ <div class="in"><div class="cols"><section><h2>Ingredientes</h2><div class="seg" role="group" aria-label="Cuántas galletas quieres hacer"><div class="qty">Quiero hacer <button class="sq" data-n="${r.id},-1" aria-label="Una menos">−</button><input type="number" inputmode="numeric" min="1" max="300" id="qty" data-q="${r.id}" value="${N}" aria-label="Número de galletas"><button class="sq" data-n="${r.id},1" aria-label="Una más">+</button></div>${[...new Set([10,15,20,30,r.s])].sort((a,b)=>a-b).map(v=>`<button data-set="${r.id},${v}" aria-pressed="${v==N}">${v}</button>`).join('')}${I.some(x=>x[1]=='E')?`<label for="eq">1 ml de mi edulcorante equivale a <input id="eq" type="number" inputmode="decimal" min="1" max="200" value="${eq}"> g de azúcar. Míralo en tu bote.</label>`:''}</div>
  <ul class="ing">${r.i.map(li).join('')}</ul>${r.x?`<h3>${r.x[0]}</h3><ul class="ing">${r.x[1].map((x,i)=>li(x,i+r.i.length)).join('')}</ul>`:''}<div class="tip"><b>Ojo:</b> ${r.k}</div></section>
- <section><h2>Cómo se hace</h2><ol class="steps">${r.p.map(([k,t,d,a],i)=>`<li>${pic(r,'p'+i,step(r,k,i))}<div class="b"><h3>${i+1}. ${t}</h3>${a?`<ol class="add">${a.map(j=>`<li>${amt(I[j])} ${/^\d|½/.test(amt(I[j]))&&I[j][1]?'de ':''}${I[j][2]}</li>`).join('')}</ol>`:''}<p>${k=='horno'?`<b>${r.c} ºC, ${r.m} minutos.</b> `:''}${d}</p><div class="ph">${btn(r,'p'+i)}</div></div></li>`).join('')}</ol><p>Cantidades adaptadas y sin probar: hornea 2 o 3 de muestra antes de la tanda entera.</p></section></div></div>`;
+ <section><h2>Cómo se hace</h2><ol class="steps">${r.p.map(([k,t,d,a],i)=>`<li>${pic(r,'p'+i,step(r,k,i))}<div class="b"><h3>${i+1}. ${t}</h3>${a?`<ol class="add">${a.map(j=>`<li>${amt(I[j])} ${/^\d|½/.test(amt(I[j]))&&(I[j][1]||egg(I[j]))?'de ':''}${nom(I[j])}</li>`).join('')}</ol>`:''}<p>${k=='horno'?`<b>${r.c} ºC, ${r.m} minutos.</b> `:''}${d}</p><div class="ph">${btn(r,'p'+i)}</div></div></li>`).join('')}</ol><p>Cantidades adaptadas y sin probar: hornea 2 o 3 de muestra antes de la tanda entera.</p></section></div></div>`;
 }
-let last=null;
-function draw(){const r=R.find(r=>'#'+r.id==location.hash);$('#home').hidden=!!r;$('#one').hidden=!r;r?one(r):home();const k=r?r.id:'';if(last!==null&&k!==last)scrollTo(0,0);last=k}
+let last=null,view='todas';
+const VW={todas:['#home',home],ideas:['#sug',ideas],favoritas:['#favs',favoritas]};
+function draw(){const h=location.hash.slice(1),r=R.find(r=>r.id==h);if(!r)view=VW[h]?h:'todas';
+ for(const k in VW)$(VW[k][0]).hidden=!!r||k!=view;$('#one').hidden=!r;r?one(r):VW[view][1]();
+ document.querySelectorAll('#tabs a').forEach(a=>a.hash=='#'+view?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+ const k=r?r.id:view;if(last!==null&&k!==last)scrollTo(0,0);last=k}
+// Redibuja sin perder el foco del botón pulsado
+const keep=(b,f)=>{const a=b&&[...b.attributes].find(a=>a.name.startsWith('data-'));f();draw();if(a)document.querySelector(`main:not([hidden]) [${a.name}="${CSS.escape(a.value)}"]`)?.focus({preventScroll:true})};
 const cur=()=>R.find(r=>'#'+r.id==location.hash);
-let tm;const say=t=>{const m=$('#msg');m.textContent=t;m.hidden=false;clearTimeout(tm);tm=setTimeout(()=>m.hidden=true,4500)};
+let tm;const say=t=>{const m=$('#msg');m.textContent=t;m.hidden=false;clearTimeout(tm);tm=setTimeout(()=>m.hidden=true,2500)};
 addEventListener('hashchange',draw);
 addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.t){tag=b.dataset.t;home()}
- if(b.dataset.m){mult=+b.dataset.m;ls.set('mult',mult);one(cur())}
+ const d=b.dataset,rr=s=>R.find(r=>r.id==s);
+ if(d.f)keep(b,()=>{const on=favs.includes(d.f);favs=on?favs.filter(x=>x!=d.f):[...favs,d.f];ls.set('favs',favs);say(on?'Quitada de favoritas':'Añadida a favoritas')});
+ if(d.h)keep(b,()=>{have=have.includes(d.h)?have.filter(x=>x!=d.h):[...have,d.h];ls.set('tengo',have)});
+ if(d.clear!==undefined)keep(null,()=>{have=[];ls.set('tengo',have)});
+ if(d.add)keep(null,()=>{have=[...new Set([...(have.length?have:BASE),...d.add.split('|')])];ls.set('tengo',have);say('Añadido a tus ingredientes')});
+ if(d.mv){const[i,s]=d.mv.split(',').map(Number),id=favs[i];keep(null,()=>{[favs[i],favs[i+s]]=[favs[i+s],favs[i]];ls.set('favs',favs)});const p=favs.indexOf(id);($(`[data-mv="${p},${s}"]:enabled`)||$(`[data-mv="${p},${-s}"]`))?.focus({preventScroll:true})}
+ if(d.n){const[id,s]=d.n.split(',');keep(b,()=>setN(rr(id),cant(rr(id))+ +s))}
+ if(d.set){const[id,v]=d.set.split(',');keep(b,()=>setN(rr(id),+v))}
  if(b.dataset.del){const key=cur().id+'_'+b.dataset.del;try{await tx('readwrite',s=>s.delete(key));URL.revokeObjectURL(photos[key]);delete photos[key];draw();say('Foto quitada')}catch{say('No se ha podido quitar la foto. Prueba otra vez.')}}});
-addEventListener('change',async e=>{const t=e.target,r=cur();if(!r)return;
+addEventListener('change',async e=>{const t=e.target;if(t.dataset.q){setN(R.find(r=>r.id==t.dataset.q),+t.value);return draw()}const r=cur();if(!r)return;
  if(t.id=='eq'){const v=parseFloat(t.value);if(v>=1&&v<=200){eq=v;ls.set('eq',v)}one(r)}
  if(t.dataset.i!==undefined){const s=new Set(ls.get('ok-'+r.id,[]));t.checked?s.add(+t.dataset.i):s.delete(+t.dataset.i);ls.set('ok-'+r.id,[...s])}
  if(t.dataset.up&&t.files[0]){const f=t.files[0],key=r.id+'_'+t.dataset.up;if(!f.type.startsWith('image/'))return say('Elige una imagen.');
